@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Raw Auto Copier</title>
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: #161b22;
+            --border-color: #30363d;
+            --text-color: #c9d1d9;
+            --primary-color: #238636;
+            --primary-hover: #2ea043;
+            --error-color: #f85149;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 30px;
+            width: 90%;
+            max-width: 450px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+            text-align: center;
+        }
+
+        h2 {
+            margin-bottom: 10px;
+            font-size: 22px;
+            font-weight: 600;
+        }
+
+        p.desc {
+            font-size: 14px;
+            color: #8b949e;
+            margin-bottom: 25px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 15px;
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-color);
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            border-color: #58a6ff;
+            box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.3);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: 1px solid rgba(240, 246, 252, 0.1);
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: var(--primary-hover);
+        }
+
+        button:disabled {
+            background-color: #23863680;
+            cursor: not-allowed;
+        }
+
+        /* Toast Notification */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background-color: var(--border-color);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 20px;
+            font-size: 14px;
+            opacity: 0;
+            transition: all 0.3s ease-in-out;
+            pointer-events: none;
+        }
+
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        #toast.success { background-color: var(--primary-hover); }
+        #toast.error { background-color: var(--error-color); }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>GitHub Raw Auto-Copier</h2>
+        <p class="desc">Dán link Raw để tự động sao chép toàn bộ code</p>
+        
+        <div class="input-group">
+            <input type="url" id="rawUrl" placeholder="https://raw.githubusercontent.com/..." autocomplete="off">
+            <button id="copyBtn" onclick="fetchAndCopy()">Sao chép ngay</button>
+        </div>
+    </div>
+
+    <div id="toast">Thông báo</div>
+
+    <script>
+        async function fetchAndCopy() {
+            const urlInput = document.getElementById('rawUrl');
+            const btn = document.getElementById('copyBtn');
+            let url = urlInput.value.trim();
+
+            if (!url) {
+                showToast('Vui lòng dán link vào ô trống!', 'error');
+                return;
+            }
+
+            // Nếu người dùng lỡ dán link github thường, thử tự động chuyển sang raw (cơ bản)
+            if (url.includes('github.com') && url.includes('/blob/')) {
+                url = url.replace('github.com', 'raw.githubusercontent.com').replace('/blob/', '/');
+                urlInput.value = url; // Cập nhật lại UI
+            }
+
+            btn.disabled = true;
+            btn.innerText = 'Đang tải dữ liệu...';
+
+            try {
+                // Tải nội dung từ link Raw
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error('Link không hợp lệ hoặc không tồn tại.');
+                }
+                
+                const codeText = await response.text();
+                
+                // Copy vào Clipboard
+                await navigator.clipboard.writeText(codeText);
+                
+                showToast('✅ Đã sao chép toàn bộ mã thành công!', 'success');
+            } catch (error) {
+                console.error(error);
+                showToast('❌ Lỗi: Không thể lấy dữ liệu từ link này.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Sao chép ngay';
+            }
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.className = `show ${type}`;
+            
+            // Ẩn toast sau 3 giây
+            setTimeout(() => {
+                toast.className = toast.className.replace('show', '');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
